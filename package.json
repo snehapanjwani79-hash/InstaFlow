@@ -2,7 +2,7 @@
   "name": "InstaFlow",
   "version": "1.0.0",
   "description": "A scalable service FlowDM, providing authentication, Instagram integration, automation workflows, subscriptions, and analytics.",
-  "main": "server.js",
+  "main": "src/server.js",
 
   
   "scripts": {  
