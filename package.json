@@ -1,11 +1,9 @@
 {
   "name": "InstaFlow",
   "version": "1.0.0",
-  "description": "A scalable service FlowDM, providing authentication, Instagram integration, automation workflows, subscriptions, and analytics.",
+  "description": "A scalable service InstaFlow, providing authentication, Instagram integration, automation workflows, subscriptions, and analytics.",
   "main": "src/server.js",
-
-  
-  "scripts": {  
+  "scripts": {
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node src/server.js"
   },
@@ -19,5 +17,16 @@
       "onFail": "download"
     }
   },
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "prisma": "^7.9.1"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.9.1",
+    "@prisma/client": "^7.9.1",
+    "@prisma/client-runtime-utils": "^7.9.1",
+    "express": "^5.2.1",
+    "pg": "^8.22.0",
+    "zod": "^4.4.3"
+  }
 }

@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RuleStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum ExecutionStatus {
+  DELIVERED
+  FAILED
+  NO_RULE_MATCH
+  // SKIPPED_DUPLICATE
+  PROCESSING
+}
+
+model User {
+  id                String             @id @default(uuid())
+  email             String             @unique
+  passwordHash      String
+  name              String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  instagramAccounts InstagramAccount[]
+}
+
+model InstagramAccount {
+  id                   String           @id @default(uuid())
+  userId               String
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instagramUserId      String           @unique // Meta IG Business User ID
+  username             String
+  encryptedAccessToken String           // AES-256-GCM Encrypted Token
+  iv                   String           // Initialization Vector for Decryption
+  authTag              String           // Authentication Tag for Decryption
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  automationRules      AutomationRule[]
+  executionLogs        ExecutionLog[]
+
+  //@@index([instagramUserId])  because its already unique
+}
+
+model AutomationRule {
+  id                 String          @id @default(uuid())
+  instagramAccountId String
+  instagramAccount   InstagramAccount @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  postId             String         // Specific IG Post ID, or null for ALL posts
+  keyword            String          // Lowercased normalized keyword e.g. "guide"
+  replyMessage       String          // DM Message Content
+  linkUrl            String?         // Optional CTA Link
+  buttonTitle        String?         // Optional Button Text (e.g. "Download Now")
+  status             RuleStatus      @default(ACTIVE)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  executionLogs      ExecutionLog[]
+
+  //@@index([instagramAccountId, postId, keyword])
+  @@unique([instagramAccountId, postId, keyword])
+}
+
+model ExecutionLog {
+  id                 String           @id @default(uuid())
+  instagramAccountId String
+  instagramAccount   InstagramAccount @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  automationRuleId   String?
+  automationRule     AutomationRule?  @relation(fields: [automationRuleId], references: [id], onDelete: SetNull)
+  commentId          String           @unique // Unique IG Comment ID for Idempotency
+  commentText        String
+  commenterId        String           // IG Scoped User ID of commenter
+  commenterUsername  String?
+  status             ExecutionStatus
+  errorCode          String?
+  errorMessage       String?
+  executedAt         DateTime         @default(now())
+
+  // @@index([commentId]) its already unique
+  @@index([instagramAccountId, executedAt])
+}

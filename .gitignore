@@ -117,4 +117,7 @@ dist
 .yarn/install-state.gz
 .pnp.*
 
+theory
+
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Node
+/src/generated/prisma
