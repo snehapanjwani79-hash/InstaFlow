@@ -5,7 +5,15 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "node --watch --env-file=.env src/server.js",
-    "start": "node src/server.js"
+    "start": "node --env-file=.env src/server.js",
+    "test": "node --env-file=.env --test tests/unit/authentication.test.js tests/unit/infrastructure.test.js",
+    "test:unit": "node --env-file=.env --test tests/unit/authentication.test.js tests/unit/infrastructure.test.js",
+    "check": "node --check src/app.js && node --check src/server.js",
+    "prisma:format": "prisma format",
+    "prisma:validate": "prisma validate",
+    "prisma:generate": "prisma generate",
+    "db:status": "prisma migrate status",
+    "db:verify": "node --env-file=.env scripts/verify-db.js"
   },
   "keywords": [],
   "author": "Sneha Panjwani",
@@ -22,11 +30,15 @@
     "prisma": "^7.9.1"
   },
   "dependencies": {
+    "@clerk/backend": "^3.16.1",
+    "@clerk/express": "^2.1.52",
     "@prisma/adapter-pg": "^7.9.1",
     "@prisma/client": "^7.9.1",
     "@prisma/client-runtime-utils": "^7.9.1",
+    "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "pg": "^8.22.0",
+    "pino": "^10.3.1",
     "zod": "^4.4.3"
   }
 }

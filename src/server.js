@@ -1,74 +1,69 @@
 import app from './app.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
-import {
-  connectDatabase,
-  disconnectDatabase,
-} from './config/db.js';
+import { connectDatabase, disconnectDatabase } from './config/db.js';
+import { logger, safeError } from './config/logger.js';
 
-async function bootstrap() {
+let server;
+let isShuttingDown = false;
+let forceShutdownTimer;
+
+export async function shutdown(signal = 'shutdown', exit = true) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  logger.info({ signal }, 'shutdown started');
+
+  forceShutdownTimer = setTimeout(() => {
+    logger.error({ signal }, 'forced shutdown after deadline');
+    if (exit) process.exitCode = 1;
+  }, 10_000);
+  forceShutdownTimer.unref?.();
+
   try {
-    // 1. Verify database before starting the API
-    await connectDatabase();
-
-    // 2. Start HTTP server
-    const server = app.listen(env.PORT, (error) => {
-      if (error) {
-        throw error;
-      }
-
-      console.log(
-        `🚀 InstaFlow Backend running in [${env.NODE_ENV}] mode on port ${env.PORT}`
-      );
-
-      console.log(
-        `🏥 Health Check: http://localhost:${env.PORT}/api/v1/health`
-      );
-    });
-
-    // Prevent shutdown from running multiple times
-    let isShuttingDown = false;
-
-    async function shutdown(signal) {
-      if (isShuttingDown) return;
-
-      isShuttingDown = true;
-
-      console.log(`\n⚠️ ${signal} received. Shutting down...`);
-
-      // Force shutdown if graceful shutdown takes too long
-      const forceShutdownTimer = setTimeout(() => {
-        console.error('❌ Forced shutdown after 10 seconds.');
-        process.exit(1);
-      }, 10_000);
-
-      server.close(async () => {
-        console.log('🛑 HTTP server stopped.');
-
-        try {
-          await disconnectDatabase();
-
-          clearTimeout(forceShutdownTimer);
-
-          console.log('✅ Graceful shutdown completed.');
-
-          process.exit(0);
-        } catch (error) {
-          console.error('❌ Shutdown failed:', error);
-          process.exit(1);
-        }
-      });
+    if (server) {
+      await new Promise((resolve) => server.close(resolve));
     }
-
-    process.on('SIGINT', () => shutdown('SIGINT'));
-    process.on('SIGTERM', () => shutdown('SIGTERM'));
-
-  } catch (error) {
-    console.error('❌ Server startup aborted:', error);
-
     await disconnectDatabase();
-
-    process.exit(1);
+    clearTimeout(forceShutdownTimer);
+    logger.info({ signal }, 'shutdown completed');
+    if (exit) process.exitCode = 0;
+  } catch (error) {
+    clearTimeout(forceShutdownTimer);
+    logger.fatal({ error: safeError(error), signal }, 'shutdown failed');
+    if (exit) process.exitCode = 1;
   }
 }
 
-bootstrap();
+export async function bootstrap({ listen = app.listen.bind(app), exit = true } = {}) {
+  try {
+    await connectDatabase();
+    server = await new Promise((resolve, reject) => {
+      const httpServer = listen(env.PORT, () => resolve(httpServer));
+      httpServer.once('error', reject);
+    });
+
+    logger.info({ environment: env.NODE_ENV, port: env.PORT }, 'InstaFlow API started');
+    return server;
+  } catch (error) {
+    logger.fatal({ error: safeError(error) }, 'server startup aborted');
+    await disconnectDatabase().catch(() => undefined);
+    if (exit) process.exitCode = 1;
+    throw error;
+  }
+}
+
+process.on('SIGINT', () => { void shutdown('SIGINT'); });
+process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('unhandledRejection', (reason) => {
+  logger.fatal({ error: safeError(reason) }, 'unhandled promise rejection');
+  void shutdown('unhandledRejection');
+});
+process.on('uncaughtException', (error) => {
+  logger.fatal({ error: safeError(error) }, 'uncaught exception');
+  void shutdown('uncaughtException');
+});
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  void bootstrap();
+}

@@ -13,74 +13,172 @@ enum RuleStatus {
   ARCHIVED
 }
 
+enum RuleTriggerType {
+  COMMENT_KEYWORD
+  DM_KEYWORD
+  ALL_COMMENTS
+}
+
+enum InstagramConnectionStatus {
+  CONNECTED
+  REAUTH_REQUIRED
+  DISCONNECTED
+}
+
+enum WebhookEventType {
+  COMMENT_CREATED
+  MESSAGE_RECEIVED
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
 enum ExecutionStatus {
-  DELIVERED
+  PROCESSING
+  SENT
   FAILED
   NO_RULE_MATCH
-  // SKIPPED_DUPLICATE
-  PROCESSING
+  SKIPPED_COOLDOWN
+  SKIPPED_POLICY
 }
 
 model User {
   id                String             @id @default(uuid())
-  email             String             @unique
-  passwordHash      String
-  name              String?
+  clerkUserId       String             @unique
+  primaryEmail      String?
+  displayName       String?
+  avatarUrl         String?
+  deletedAt         DateTime?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   instagramAccounts InstagramAccount[]
 }
 
 model InstagramAccount {
-  id                   String           @id @default(uuid())
-  userId               String
-  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  instagramUserId      String           @unique // Meta IG Business User ID
-  username             String
-  encryptedAccessToken String           // AES-256-GCM Encrypted Token
-  iv                   String           // Initialization Vector for Decryption
-  authTag              String           // Authentication Tag for Decryption
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
-  automationRules      AutomationRule[]
-  executionLogs        ExecutionLog[]
+  id                 String                       @id @default(uuid())
+  userId             String
+  user               User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  instagramUserId    String                       @unique
+  username           String
+  tokenCiphertext    String?
+  tokenIv            String?
+  tokenAuthTag       String?
+  tokenKeyVersion    Int?
+  tokenExpiresAt     DateTime?
+  tokenScopes        String[]                     @default([])
+  connectionStatus   InstagramConnectionStatus    @default(CONNECTED)
+  connectedAt        DateTime                     @default(now())
+  lastValidatedAt    DateTime?
+  disconnectedAt     DateTime?
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  automationRules    AutomationRule[]
+  defaultReplyConfig DefaultReplyConfig?
+  defaultReplyStates DefaultReplyRecipientState[]
+  webhookEvents      WebhookEvent[]
+  executionLogs      ExecutionLog[]
 
-  //@@index([instagramUserId])  because its already unique
+  @@index([userId, connectionStatus])
 }
 
 model AutomationRule {
-  id                 String          @id @default(uuid())
-  instagramAccountId String
-  instagramAccount   InstagramAccount @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
-  postId             String         // Specific IG Post ID, or null for ALL posts
-  keyword            String          // Lowercased normalized keyword e.g. "guide"
-  replyMessage       String          // DM Message Content
-  linkUrl            String?         // Optional CTA Link
-  buttonTitle        String?         // Optional Button Text (e.g. "Download Now")
-  status             RuleStatus      @default(ACTIVE)
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
-  executionLogs      ExecutionLog[]
-
-  //@@index([instagramAccountId, postId, keyword])
-  @@unique([instagramAccountId, postId, keyword])
-}
-
-model ExecutionLog {
   id                 String           @id @default(uuid())
   instagramAccountId String
   instagramAccount   InstagramAccount @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
-  automationRuleId   String?
-  automationRule     AutomationRule?  @relation(fields: [automationRuleId], references: [id], onDelete: SetNull)
-  commentId          String           @unique // Unique IG Comment ID for Idempotency
-  commentText        String
-  commenterId        String           // IG Scoped User ID of commenter
-  commenterUsername  String?
-  status             ExecutionStatus
-  errorCode          String?
-  errorMessage       String?
-  executedAt         DateTime         @default(now())
+  triggerType        RuleTriggerType
+  postId             String?
+  keyword            String?
+  keywordNormalized  String?
+  replyMessage       String
+  linkUrl            String?
+  status             RuleStatus       @default(ACTIVE)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  executionLogs      ExecutionLog[]
 
-  // @@index([commentId]) its already unique
-  @@index([instagramAccountId, executedAt])
+  @@index([instagramAccountId, triggerType, status, postId, keywordNormalized])
+  @@index([instagramAccountId, status, createdAt])
+}
+
+model DefaultReplyConfig {
+  id                 String           @id @default(uuid())
+  instagramAccountId String           @unique
+  instagramAccount   InstagramAccount @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  enabled            Boolean          @default(false)
+  replyMessage       String
+  linkUrl            String?
+  cooldownSeconds    Int              @default(86400)
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  executionLogs      ExecutionLog[]
+}
+
+model DefaultReplyRecipientState {
+  id                  String           @id @default(uuid())
+  instagramAccountId  String
+  instagramAccount    InstagramAccount @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  externalRecipientId String
+  blockedUntil        DateTime?
+  lastAttemptAt       DateTime?
+  lastSentAt          DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@unique([instagramAccountId, externalRecipientId])
+}
+
+model WebhookEvent {
+  id                  String             @id @default(uuid())
+  instagramAccountId  String?
+  instagramAccount    InstagramAccount?  @relation(fields: [instagramAccountId], references: [id], onDelete: SetNull)
+  eventType           WebhookEventType
+  externalAccountId   String
+  externalEventId     String
+  payloadVersion      Int                @default(1)
+  normalizedPayload   Json
+  status              WebhookEventStatus @default(RECEIVED)
+  deliveryCount       Int                @default(1)
+  attemptCount        Int                @default(0)
+  receivedAt          DateTime           @default(now())
+  lastReceivedAt      DateTime           @default(now())
+  processingStartedAt DateTime?
+  processedAt         DateTime?
+  lastErrorCode       String?
+  lastErrorMessage    String?
+  executionLog        ExecutionLog?
+
+  @@unique([eventType, externalAccountId, externalEventId])
+  @@index([status, receivedAt])
+  @@index([instagramAccountId, receivedAt])
+}
+
+model ExecutionLog {
+  id                   String              @id @default(uuid())
+  webhookEventId       String              @unique
+  webhookEvent         WebhookEvent        @relation(fields: [webhookEventId], references: [id], onDelete: Cascade)
+  instagramAccountId   String
+  instagramAccount     InstagramAccount    @relation(fields: [instagramAccountId], references: [id], onDelete: Cascade)
+  automationRuleId     String?
+  automationRule       AutomationRule?     @relation(fields: [automationRuleId], references: [id], onDelete: SetNull)
+  defaultReplyConfigId String?
+  defaultReplyConfig   DefaultReplyConfig? @relation(fields: [defaultReplyConfigId], references: [id], onDelete: SetNull)
+  externalRecipientId  String
+  status               ExecutionStatus
+  metaMessageId        String?
+  attemptCount         Int                 @default(0)
+  errorCode            String?
+  errorMessage         String?
+  startedAt            DateTime            @default(now())
+  completedAt          DateTime?
+  durationMs           Int?
+
+  @@index([instagramAccountId, startedAt])
+  @@index([automationRuleId, startedAt])
+  @@index([defaultReplyConfigId, startedAt])
+  @@index([status, startedAt])
 }
