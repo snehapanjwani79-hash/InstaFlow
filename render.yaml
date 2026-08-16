@@ -7,6 +7,8 @@ services:
     startCommand: pnpm start
     healthCheckPath: /api/v1/health
     envVars:
+      - key: NODE_VERSION
+        value: 24.0.0
       - key: NODE_ENV
         value: production
       - key: HOST
@@ -20,8 +22,6 @@ services:
       - key: CLERK_PUBLISHABLE_KEY
         sync: false
       - key: CLERK_JWT_KEY
-        sync: false
-      - key: CLERK_WEBHOOK_SIGNING_SECRET
         sync: false
       - key: META_APP_ID
         sync: false

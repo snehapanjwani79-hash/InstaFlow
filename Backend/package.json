@@ -5,8 +5,8 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "node --watch --env-file=.env src/server.js",
-    "start": "node --env-file=.env src/server.js",
-    "worker": "node --env-file=.env src/worker.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "worker": "node --env-file-if-exists=.env src/worker.js",
     "test": "node --env-file=.env --test --test-isolation=none tests/unit/*.test.js tests/integration/*.test.js",
     "test:unit": "node --env-file=.env --test --test-isolation=none tests/unit/*.test.js",
     "test:integration": "node --env-file=.env --test --test-isolation=none tests/integration/*.test.js",

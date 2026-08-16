@@ -39,7 +39,9 @@ Create a Render Web Service from the GitHub repository. The checked-in `render.y
 | Health Check Path | `/api/v1/health` |
 | Service name | `instaflow-api` |
 
-Render supplies `PORT` automatically. The backend binds to `HOST=0.0.0.0` and reads that port at startup. The exact `onrender.com` hostname is available only if the service name is available; if Render assigns another name, use that hostname everywhere below.
+Render supplies `PORT` automatically. The backend binds to `HOST=0.0.0.0` and reads that port at startup. `pnpm start` loads `.env` only when it exists, so Render-injected variables work without a local file. The exact `onrender.com` hostname is available only if the service name is available; if Render assigns another name, use that hostname everywhere below.
+
+The repository targets Node `^22.12.0 || >=24.0.0`; the Blueprint pins Render to Node `24.0.0`.
 
 ## 3. Render environment variables
 
@@ -50,12 +52,12 @@ Add these values in the Render service. Enter secret values in Render, never in 
 | Variable | Purpose | Location |
 | --- | --- | --- |
 | `NODE_ENV=production` | Production validation and behavior | Render |
+| `NODE_VERSION=24.0.0` | Render Node runtime version | Render |
 | `HOST=0.0.0.0` | Makes the service reachable through Render | Render |
 | `DATABASE_URL` | Supabase pooled runtime connection | Render secret |
 | `DIRECT_URL` | Supabase direct URL for Prisma migrations/introspection | Render secret or migration environment |
 | `CLERK_SECRET_KEY` | Backend Clerk verification/API access | Render secret |
 | `CLERK_PUBLISHABLE_KEY` | Backend Clerk configuration | Render |
-| `CLERK_WEBHOOK_SIGNING_SECRET` | Verifies Clerk webhook requests | Render secret |
 | `META_APP_ID` | Meta application ID | Render |
 | `META_APP_SECRET` | Meta application secret | Render secret |
 | `META_WEBHOOK_VERIFY_TOKEN` | Meta webhook challenge token | Render secret |
@@ -85,11 +87,10 @@ The existing defaults are suitable for the first deployment unless your provider
 | `INSTAGRAM_OAUTH_START_COOLDOWN_SECONDS` | OAuth start throttling |
 | `INSTAGRAM_TOKEN_ENCRYPTION_KEYS` | Key-rotation alternative to the single key |
 | `INSTAGRAM_TOKEN_KEY_VERSION` | Active token encryption key version |
-| `API_RATE_LIMIT_WINDOW_MS`, `API_RATE_LIMIT_MAX` | API rate limiting |
-| `WEBHOOK_RATE_LIMIT_WINDOW_MS`, `WEBHOOK_RATE_LIMIT_MAX` | Webhook rate limiting |
-| `INSTAGRAM_EXECUTION_RETENTION_DAYS` | Execution retention |
-| `INSTAGRAM_STALE_EXECUTION_MINUTES` | Stale execution threshold |
-| `INSTAGRAM_RECOVERY_INTERVAL_MINUTES`, `INSTAGRAM_RECOVERY_BATCH_SIZE` | Recovery settings |
+| `INSTAGRAM_ACCOUNT_RATE_LIMIT_MAX`, `INSTAGRAM_ACCOUNT_RATE_LIMIT_WINDOW_SECONDS` | Per-account Instagram rate limiting |
+| `API_RATE_LIMIT_WINDOW_SECONDS`, `API_RATE_LIMIT_MAX` | API rate limiting |
+| `STALE_EVENT_AFTER_SECONDS`, `STALE_EVENT_SWEEP_INTERVAL_SECONDS` | Stale-event recovery settings |
+| `EXECUTION_RETENTION_DAYS`, `WEBHOOK_RETENTION_DAYS` | Data retention settings |
 
 `REDIS_URL`, `INSTAGRAM_WORKER_CONCURRENCY`, and the worker command are optional in the current architecture. Webhook events currently process synchronously, so do not add Redis merely to deploy the API. If the worker is enabled later, provision Redis and a separate worker service. `PRISMA_MIGRATION_URL` is accepted only for local compatibility; prefer `DIRECT_URL`.
 
@@ -115,9 +116,9 @@ Do not run `prisma migrate reset` against production. API startup verifies conne
 - `CLERK_PUBLISHABLE_KEY` is public and may be passed to Flutter.
 - `CLERK_SECRET_KEY` is backend-only and belongs only in Render.
 - `CLERK_JWT_KEY` is backend-only when explicitly configured.
-- `CLERK_WEBHOOK_SIGNING_SECRET` is backend-only and belongs only in Render.
+- `CLERK_WEBHOOK_SIGNING_SECRET` is optional. Add it only if you configure the Clerk webhook endpoint.
 
-If using the application’s Clerk webhook, configure:
+If you later use the application’s Clerk webhook, configure:
 
 ```text
 https://instaflow-api.onrender.com/api/v1/auth/clerk/webhook

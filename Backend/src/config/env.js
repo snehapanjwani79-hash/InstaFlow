@@ -56,10 +56,6 @@ export function parseEnv(input = process.env) {
     throw configurationError('CLERK_SECRET_KEY is required in production.');
   }
 
-  if (result.data.NODE_ENV === 'production' && !result.data.CLERK_WEBHOOK_SIGNING_SECRET) {
-    throw configurationError('CLERK_WEBHOOK_SIGNING_SECRET is required in production.');
-  }
-
   if (result.data.NODE_ENV === 'production') {
     const requiredProductionValues = [
       ['CLERK_PUBLISHABLE_KEY', result.data.CLERK_PUBLISHABLE_KEY],

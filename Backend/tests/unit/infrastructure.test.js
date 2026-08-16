@@ -49,6 +49,22 @@ test('environment parsing rejects invalid runtime configuration', () => {
   );
 });
 
+test('production configuration does not require an unused Clerk webhook secret', () => {
+  const parsed = parseEnv({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://user:password@example.com:5432/instaflow',
+    CLERK_SECRET_KEY: 'clerk-secret',
+    CLERK_PUBLISHABLE_KEY: 'clerk-publishable',
+    META_APP_ID: 'meta-app-id',
+    META_APP_SECRET: 'meta-app-secret',
+    META_OAUTH_REDIRECT_URI: 'https://instaflow-api.onrender.com/api/v1/instagram/oauth/callback',
+    META_WEBHOOK_VERIFY_TOKEN: 'webhook-verify-token',
+    INSTAGRAM_TOKEN_ENCRYPTION_KEY: 'token-encryption-key',
+  });
+
+  assert.equal(parsed.CLERK_WEBHOOK_SIGNING_SECRET, undefined);
+});
+
 test('unexpected errors use a generic client response', () => {
   const response = responseDouble();
   const error = new Error('database password=do-not-return');
