@@ -1,6 +1,60 @@
 # InstaFlow - Instagram Marketing Automation Platform
 ## Enterprise Product Blueprint & Technical Architecture (2026 Standard)
 
+## Prototype Runtime Boundary (current implementation)
+
+The working local prototype uses one authenticated Express API process and PostgreSQL. The production-scale queue design described below is intentionally deferred for this phase: the webhook service verifies and normalizes Meta events, persists an idempotency record, and invokes the modular event processor directly. The processor still keeps parsing, matching, Meta execution, and execution logging separate so a queue can be introduced later without moving business logic into the controller.
+
+### Real prototype flow
+
+```text
+Clerk session -> Instagram OAuth/account persistence -> Flutter media picker
+-> PostgreSQL automation rule (postId = selected media ID, or NULL for all posts)
+-> Meta webhook verification/signature check -> normalized comment event
+-> database deduplication -> active rule/keyword match
+-> encrypted token decryption in backend memory -> Instagram /{ig_user_id}/messages
+-> ExecutionLog -> Flutter Logs and PostgreSQL-backed Dashboard
+```
+
+### Implemented API surface
+
+| Purpose | Endpoint |
+| --- | --- |
+| Start Instagram OAuth | `POST /api/v1/instagram/oauth/start` |
+| List owned Instagram accounts | `GET /api/v1/instagram/accounts` |
+| List real media | `GET /api/v1/instagram/accounts/:id/media` |
+| Automation CRUD | `POST/GET /api/v1/automations`, `GET/PATCH/DELETE /api/v1/automations/:id` |
+| Automation state | `POST /api/v1/automations/:id/activate` or `/pause` |
+| Default Reply | `GET/PUT /api/v1/instagram/accounts/:accountId/default-reply` |
+| Execution logs | `GET /api/v1/executions` |
+| Dashboard | `GET /api/v1/analytics/summary` |
+| Automation analytics | `GET /api/v1/analytics/automations/:id` |
+| Meta webhook | `GET/POST /api/v1/webhooks/instagram` |
+
+`postId` is nullable for comment rules. A non-null value scopes the rule to that media ID; `NULL` scopes it to every eligible post for the owned Instagram account. Active specific-post keyword rules take precedence over an account-wide keyword rule, followed by the all-comments fallback.
+
+### Local prototype setup
+
+Backend: `cd Backend; pnpm install; pnpm dev` (port 5000 by default). Normal USB Android development uses exactly these two device/app commands from `Frontend`:
+
+```text
+"C:\\Users\\sneha\\AppData\\Local\\Android\\Sdk\\platform-tools\\adb.exe" reverse tcp:5000 tcp:5000
+flutter.bat run -d XKFAAUJFWOYDEQBY --dart-define=INSTAFLOW_API_BASE_URL=http://127.0.0.1:5000/api/v1 --dart-define=CLERK_PUBLISHABLE_KEY=YOUR_PK_TEST_KEY --android-project-arg=kotlin.incremental=false
+```
+
+`YOUR_PK_TEST_KEY` is replaced locally with the Clerk publishable key and is never committed. The debug Android manifest permits this local HTTP connection; release builds do not inherit that setting. For Meta webhook delivery, expose the backend with `cloudflared tunnel --url http://localhost:5000`; the Meta callback URL is the HTTPS tunnel URL plus `/api/v1/webhooks/instagram`.
+
+Required backend values include `DATABASE_URL`, Clerk credentials, `META_APP_ID`, `META_APP_SECRET`, `META_OAUTH_REDIRECT_URI`, `INSTAGRAM_TOKEN_ENCRYPTION_KEY` (or key ring), and a private `META_WEBHOOK_VERIFY_TOKEN`. Configure the exact HTTPS OAuth callback as `/api/v1/instagram/oauth/callback`; configure the webhook callback as above and subscribe the Instagram comment field in Meta. Secrets must stay in `.env` and must not be sent through chat or Flutter.
+
+### Explicitly deferred
+
+Redis: DEFERRED  
+BullMQ: DEFERRED  
+Separate worker: DEFERRED  
+Production-scale asynchronous processing and hardening: DEFERRED
+
+The existing queue/worker files are retained only as dormant future architecture; they are not required by prototype startup, health checks, or webhook processing.
+
 > **Document Type:** Production Architecture Specification & System Blueprint  
 > **Target Deployment:** Google Play Store (Client Application) + Managed Cloud Infrastructure (Backend API)  
 > **Engineering Standard:** 2026 Commercial SaaS Product Architecture  

@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: instaflow-api
+    runtime: node
+    rootDir: Backend
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_JWT_KEY
+        sync: false
+      - key: CLERK_WEBHOOK_SIGNING_SECRET
+        sync: false
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_WEBHOOK_VERIFY_TOKEN
+        sync: false
+      - key: META_OAUTH_REDIRECT_URI
+        sync: false
+      - key: INSTAGRAM_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: META_API_VERSION
+        value: v25.0
+      - key: LOG_LEVEL
+        value: info

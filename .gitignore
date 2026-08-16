@@ -73,6 +73,15 @@ web_modules/
 .env
 .env.test
 .env.production
+.env.*
+!.env.example
+!**/.env.example
+
+# Local IDE and OS files
+.idea/
+*.iml
+.vscode/
+.DS_Store
 
 # parcel-bundler cache (https://parceljs.org/)
 .cache
@@ -119,5 +128,9 @@ dist
 
 theory
 
+Agents.md
+
 # End of https://mrkandreev.name/snippets/gitignore-generator/#Node
 /src/generated/prisma
+
+

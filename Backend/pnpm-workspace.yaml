@@ -1,0 +1,5 @@
+allowBuilds:
+  '@prisma/engines': true
+  msgpackr-extract: false
+  prisma: true
+verifyDepsBeforeRun: false
